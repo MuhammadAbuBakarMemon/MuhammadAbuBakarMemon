@@ -1,0 +1,40 @@
+name: Refresh profile activity
+
+on:
+  schedule:
+    - cron: "27 3 * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/scripts/activity.py"
+      - ".github/workflows/activity.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-activity
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'MuhammadAbuBakarMemon/MuhammadAbuBakarMemon' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Render calendar, snake and statistics
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/activity.py
+
+      - name: Commit only changed activity graphics
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- assets/{activity,activity-small,snake}-{light,dark}.svg
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh GitHub activity graphics"
+            git push origin "HEAD:${GITHUB_REF}"
+          fi
